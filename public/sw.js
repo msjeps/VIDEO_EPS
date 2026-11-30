@@ -1,4 +1,5 @@
-const CACHE_NAME = 'video-eps-v5';
+const CACHE_PREFIX = 'video-eps-';
+const CACHE_NAME = CACHE_PREFIX + 'v6';
 
 // Install: activate immediately
 self.addEventListener('install', (event) => {
@@ -10,7 +11,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => {
       return Promise.all(
-        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+        keys.filter((key) => key.indexOf(CACHE_PREFIX) === 0 && key !== CACHE_NAME).map((key) => caches.delete(key))
       );
     }).then(() => self.clients.claim())
   );
