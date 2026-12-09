@@ -24,6 +24,7 @@ import {
   SkipForward,
   Mail,
   FolderDown,
+  Check,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AnnotationCanvas } from './AnnotationCanvas';
@@ -56,6 +57,15 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id, title, settings, o
   const [currentVideoId, setCurrentVideoId] = useState<string | null>(null);
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [isScrubbing, setIsScrubbing] = useState(false);
+  // Chronomètre affiché pendant l'enregistrement (secondes écoulées)
+  const [recordElapsed, setRecordElapsed] = useState(0);
+  // La vidéo a-t-elle été lue en entier au moins une fois ? (menu : « Voir » puis « Revoir »)
+  const [hasWatched, setHasWatched] = useState(false);
+  // La lecture a été lancée au moins une fois (même arrêtée avant la fin) : menu « Revoir » + bouton « Fermer »
+  const [hasStarted, setHasStarted] = useState(false);
+  // Vrai seulement quand une lecture a été lancée par l'utilisateur (« Voir », « Revoir », bouton lecture).
+  // Évite qu'un événement « ended » parasite (recherche de la durée des WebM) ouvre le menu de fin.
+  const watchStartedRef = useRef(false);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -186,17 +196,12 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id, title, settings, o
       const videoId = `video_${Date.now()}`;
       setCurrentVideoId(videoId);
       saveVideo({ id: videoId, blob, name: `${title} - ${new Date().toLocaleTimeString('fr-FR')}`, createdAt: Date.now() }).catch(console.error);
-      if (settings.autoPlayback) {
-        setTimeout(async () => {
-          if (videoRef.current) {
-            videoRef.current.srcObject = null; videoRef.current.src = url;
-            videoRef.current.playbackRate = playbackSpeed;
-            await safePlay(videoRef.current); setIsPlaying(true);
-          }
-        }, settings.playbackDelay * 1000);
-      } else if (videoRef.current) {
-        videoRef.current.srcObject = null; videoRef.current.src = url;
-      }
+      // Pas de lecture automatique : on propose d'abord « Voir » (menu de fin), pour laisser
+      // le temps de revenir devant l'écran avant de regarder la vidéo.
+      if (videoRef.current) { videoRef.current.srcObject = null; videoRef.current.src = url; }
+      watchStartedRef.current = false;
+      setHasWatched(false); setHasStarted(false);
+      setShowDeleteConfirm(true);
     };
     recorder.start(1000); setMode('recording');
   };
@@ -225,6 +230,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id, title, settings, o
     const videoId = `video_${Date.now()}`;
     setCurrentVideoId(videoId);
     saveVideo({ id: videoId, blob: file, name: file.name, createdAt: Date.now() }).catch(console.error);
+    watchStartedRef.current = false; setHasWatched(false); setHasStarted(false);
     if (videoRef.current) { videoRef.current.srcObject = null; videoRef.current.src = url; }
   };
 
@@ -271,13 +277,37 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id, title, settings, o
     setVideoUrl(null); setVideoBlobRef(null); setCurrentVideoId(null);
     setAnnotations([]); setActiveTool(null); setIsPlaying(false);
     setProgress(0); setDuration(0); setMode('idle'); setShowDeleteConfirm(false);
+    setHasWatched(false); setHasStarted(false); watchStartedRef.current = false;
     startCamera();
+  };
+
+  // Bouton « Terminer » : met la lecture en pause et ouvre le menu à tout moment
+  const openEndMenu = () => {
+    const video = videoRef.current;
+    if (video && !video.paused) video.pause();
+    setIsPlaying(false);
+    setShowDeleteConfirm(true);
+  };
+
+  // « Voir » (1re lecture) et « Revoir » : ferme le menu et lance la lecture depuis le début
+  const startWatching = async () => {
+    setShowDeleteConfirm(false);
+    const video = videoRef.current;
+    if (!video) return;
+    // Si la durée d'un WebM est encore en cours de calcul (recherche à 1e10 dans onLoadedMetadata),
+    // ne pas interrompre cette recherche : onSeeked remet déjà la lecture à 0.
+    if (isFinite(video.duration) && video.currentTime !== 0) video.currentTime = 0;
+    setProgress(0);
+    video.playbackRate = playbackSpeed;
+    watchStartedRef.current = true; setHasStarted(true);
+    await safePlay(video); setIsPlaying(true);
   };
 
   const togglePlay = async () => {
     if (!videoRef.current) return;
     if (videoRef.current.paused) {
       videoRef.current.playbackRate = playbackSpeed;
+      watchStartedRef.current = true; setHasStarted(true);
       await safePlay(videoRef.current); setIsPlaying(true);
     } else { videoRef.current.pause(); setIsPlaying(false); }
   };
@@ -324,6 +354,15 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id, title, settings, o
 
   useEffect(() => { startCamera(); return () => stopCamera(); }, []);
   useEffect(() => { return () => { if (videoUrl) URL.revokeObjectURL(videoUrl); }; }, [videoUrl]);
+
+  // Chronomètre d'enregistrement
+  useEffect(() => {
+    if (mode !== 'recording') return;
+    const start = Date.now();
+    setRecordElapsed(0);
+    const timer = setInterval(() => setRecordElapsed(Math.floor((Date.now() - start) / 1000)), 250);
+    return () => clearInterval(timer);
+  }, [mode]);
   useEffect(() => { if (videoRef.current) videoRef.current.playbackRate = playbackSpeed; }, [playbackSpeed]);
 
   // Sync dimensions canvas ↔ conteneur
@@ -402,8 +441,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id, title, settings, o
               <button onClick={() => setShowExportMenu(true)} className="p-2 sm:p-3 bg-indigo-500/20 active:bg-indigo-600 text-indigo-400 rounded-full touch-manipulation">
                 <Share2 size={20} />
               </button>
-              <button onClick={() => setShowDeleteConfirm(true)} className="p-2 sm:p-3 bg-red-500/20 active:bg-red-600 text-red-500 rounded-full touch-manipulation">
-                <Trash2 size={20} />
+              <button onClick={openEndMenu} className="flex items-center gap-1.5 px-3 sm:px-4 py-2 sm:py-3 min-h-[44px] bg-zinc-100 active:bg-zinc-300 text-zinc-900 rounded-full font-bold text-xs sm:text-sm touch-manipulation">
+                <Check size={18} /> Terminer
               </button>
             </>
           )}
@@ -421,26 +460,27 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id, title, settings, o
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             className="absolute inset-0 z-40 bg-black/80 flex items-center justify-center p-4">
             <div className="bg-zinc-900 rounded-2xl p-5 sm:p-6 max-w-sm w-full space-y-4 text-center border border-zinc-700">
-              <p className="text-base sm:text-lg font-bold text-white">Que faire de cette vidéo ?</p>
+              <p className="text-base sm:text-lg font-bold text-white">{hasWatched || hasStarted ? 'Que faire de cette vidéo ?' : 'Vidéo enregistrée'}</p>
               <div className="flex flex-col gap-2.5">
-                <button onClick={() => { setShowDeleteConfirm(false); setShowExportMenu(true); }} className={`${modalBtn} bg-indigo-600 active:bg-indigo-700 text-white`}>
-                  <Share2 size={20} /> Exporter / Partager
-                </button>
-                <button onClick={saveAndClear} className={`${modalBtn} bg-zinc-700 active:bg-zinc-800 text-white`}>
-                  <Download size={20} /> Enregistrer et fermer
+                {/* 1er choix : « Voir » tant que la vidéo n'a pas été lue en entier, puis « Revoir » */}
+                <button onClick={startWatching} className={`${modalBtn} bg-indigo-600 active:bg-indigo-700 text-white`}>
+                  <Play size={20} /> {hasWatched || hasStarted ? 'Revoir' : 'Voir'}
                 </button>
                 <button onClick={clearVideo} className={`${modalBtn} bg-red-600 active:bg-red-700 text-white`}>
                   <Trash2 size={20} /> Supprimer
                 </button>
-                <button onClick={() => {
-                  setShowDeleteConfirm(false);
-                  if (videoRef.current) {
-                    videoRef.current.currentTime = 0;
-                    setProgress(0);
-                  }
-                }} className={`${modalBtn} bg-zinc-800 active:bg-zinc-600 text-zinc-400`}>
-                  <Play size={20} /> Revoir
+                <button onClick={saveAndClear} className={`${modalBtn} bg-zinc-700 active:bg-zinc-800 text-white`}>
+                  <Download size={20} /> Enregistrer et fermer
                 </button>
+                <button onClick={() => { setShowDeleteConfirm(false); setShowExportMenu(true); }} className={`${modalBtn} bg-zinc-700 active:bg-zinc-800 text-white`}>
+                  <Share2 size={20} /> Exporter / Partager
+                </button>
+                {/* Une fois la lecture commencée, on peut refermer le menu (annoter une image figée, reprendre la lecture) */}
+                {(hasWatched || hasStarted) && (
+                  <button onClick={() => setShowDeleteConfirm(false)} className={`${modalBtn} bg-zinc-800 active:bg-zinc-600 text-zinc-400`}>
+                    <X size={20} /> Fermer
+                  </button>
+                )}
               </div>
             </div>
           </motion.div>
@@ -487,7 +527,14 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id, title, settings, o
             : { transform: 'translateZ(0)' }
           }
           muted={mode === 'idle' || mode === 'recording'}
-          onEnded={() => { setIsPlaying(false); if (mode === 'review') setShowDeleteConfirm(true); }}
+          onEnded={() => {
+            setIsPlaying(false);
+            if (mode === 'review' && watchStartedRef.current) {
+              watchStartedRef.current = false;
+              setHasWatched(true);
+              setShowDeleteConfirm(true);
+            }
+          }}
           onLoadedMetadata={() => {
             if (!videoRef.current) return;
             if (videoRef.current.duration === Infinity || isNaN(videoRef.current.duration)) {
@@ -532,6 +579,15 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id, title, settings, o
         )}
         {mode === 'review' && !activeTool && annotations.length > 0 && (
           <AnnotationCanvas width={dimensions.width} height={dimensions.height} tool={null} color={activeColor} annotations={annotations} onAnnotationsChange={setAnnotations} disabled />
+        )}
+        {/* Chronomètre pendant l'enregistrement */}
+        {mode === 'recording' && (
+          <div className="absolute top-14 sm:top-16 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-4 py-1.5 rounded-full bg-black/70 pointer-events-none">
+            <div className="w-3 h-3 rounded-full bg-red-500" />
+            <span className="text-2xl sm:text-3xl font-bold text-white font-mono" style={{ fontVariantNumeric: 'tabular-nums' }}>
+              {formatTime(recordElapsed)}
+            </span>
+          </div>
         )}
         <AnimatePresence>
           {isCountingDown && (

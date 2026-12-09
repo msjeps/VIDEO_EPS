@@ -6,7 +6,7 @@ Permet de filmer les élèves, revoir leurs mouvements au ralenti, et annoter le
 
 ## Version et distribution
 
-- **Version** : 1.2 (versionCode 4, versionName "1.2"), correctif annotations invisibles sur Android (2026-12-09). **Pas encore publiée en Release GitHub** : APK construit et signé (même clé que la 1.1), testé sur une Lenovo TB-X606F, à joindre à une Release `v1.2` (et guide PDF à régénérer) après confirmation de Nathalie. Le lien « latest » sert donc encore la 1.1, qui a le bug.
+- **Version** : 1.2 (versionCode 4, versionName "1.2"), correctif annotations invisibles sur Android + chronomètre d'enregistrement + menu de fin « Voir / Revoir » (2026-12-09). **Pas encore publiée en Release GitHub** : APK construit et signé (même clé que la 1.1) ; annotations testées sur une Lenovo TB-X606F, chronomètre et menu de fin testés seulement dans le navigateur du Mac (à tester sur la tablette), à joindre à une Release `v1.2` (et guide PDF à régénérer) après confirmation de Nathalie. Le lien « latest » sert donc encore la 1.1, qui a le bug.
 - **Package Android** : `fr.eps.videoepsv2`
 - **Release GitHub** (dernière publiée) : [v1.1](https://github.com/msjeps/VIDEO_EPS/releases/tag/v1.1) — publiée le 2026-11-24 (migration Tailwind v4 → v3 pour compatibilité WebView ancien). Précédente : [v1.0](https://github.com/msjeps/VIDEO_EPS/releases/tag/v1.0) (2026-10-28)
 - **Lien de téléchargement permanent** : `https://github.com/msjeps/VIDEO_EPS/releases/latest/download/VideoEPS.apk`
@@ -92,11 +92,14 @@ EPSetVIDEO/
 ### Enregistrement vidéo
 - Caméra arrière (`facingMode: 'environment'`)
 - Retardateur configurable (0-15 secondes)
+- **Chronomètre de durée** affiché en grand (m:ss, point rouge) pendant l'enregistrement (depuis la 1.2)
 - Format WebM (MediaRecorder API)
 
 ### Lecture vidéo
 - Vitesses : ×0.25, ×0.5, ×0.75, ×1, ×1.5, ×2
-- Lecture automatique après enregistrement (délai configurable 0-30s)
+- **Menu de fin d'enregistrement (depuis la 1.2)** : à l'arrêt, la lecture ne démarre plus toute seule. Un menu propose dans l'ordre « Voir », « Supprimer », « Enregistrer et fermer », « Exporter / Partager ». Après une lecture complète, le menu revient avec « Revoir » en 1er choix (mêmes autres choix). Voir `hasWatched` / `watchStartedRef` dans `VideoPlayer.tsx` : le menu de fin ne s'ouvre que si la lecture a été lancée par l'utilisateur (un événement `ended` parasite pendant le calcul de durée des WebM l'ouvrait trop tôt).
+- **Bouton « Terminer »** (en haut à droite pendant la lecture, depuis la 1.2) : met la vidéo en pause et ouvre le même menu à tout moment, pour sortir d'une longue vidéo sans la regarder jusqu'au bout. Il remplace l'ancienne icône corbeille, dont le rôle n'était pas clair. Dès que la lecture a été lancée (`hasStarted`), le menu affiche « Revoir » à la place de « Voir » et un bouton « Fermer » (reprendre la lecture, annoter une image figée). Le menu automatique juste après l'enregistrement n'a pas de « Fermer ».
+- ⚠️ Le réglage « Lecture automatique » + délai (panneau Réglages) n'agit plus sur l'enregistrement depuis la 1.2 (« Voir » lance la lecture tout de suite) : à retirer des réglages ou à redéfinir.
 - Seek avant/arrière par pas de 5s
 - Barre de progression interactive
 
