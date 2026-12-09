@@ -126,7 +126,9 @@ def contenu():
     s.append(P("<b>Si la caméra est refusée</b> (message « caméra inaccessible ») : autorisez-la pour votre navigateur, "
                "puis touchez « Réessayer ». <b>iPad / iPhone</b> : Réglages > Apps > Safari (ou Chrome) > Caméra. "
                "<b>Android (navigateur)</b> : icône à gauche de l'adresse > Autorisations > Caméra. "
-               "<b>Application installée (APK)</b> : Réglages > Applications > Video EPS > Autorisations > Caméra."))
+               "<b>Application installée (APK)</b> : Réglages > Applications > Video EPS > Autorisations > Caméra. "
+               "Si seul le <b>micro</b> est refusé, l'application filme quand même, sans son, et un bandeau orange "
+               "vous l'indique : autorisez aussi « Micro » dans les mêmes réglages, puis rouvrez l'application."))
 
     s.append(P('Fonctionnalités détaillées', h2))
     s.append(B("<b>Enregistrement</b> : caméra arrière, retardateur configurable (0 à 15s), chronomètre de durée, format vidéo WebM."))

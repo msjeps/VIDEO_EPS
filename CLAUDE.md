@@ -6,8 +6,8 @@ Permet de filmer les élèves, revoir leurs mouvements au ralenti, et annoter le
 
 ## Version et distribution
 
-- **Version** : 1.2 (versionCode 4, versionName "1.2"), publiée le 2026-12-09 : correctif annotations invisibles sur Android, chronomètre d'enregistrement, menu de fin « Voir / Revoir », bouton « Terminer ». Annotations testées sur une Lenovo TB-X606F ; chronomètre, menu et bouton « Terminer » testés dans le navigateur du Mac et installés sur la tablette.
-- **Version web (PWA) : 1.2.4**, publiée le 2026-12-09 (cache `sw.js` v13), **sans nouvelle APK** : l'APK reste en 1.2 (versionCode 4). Changements web depuis la 1.2 : fenêtre d'aide si caméra refusée, micro refusé toléré, taille d'image stable sur iOS (voir leçon ci-dessous). Le numéro affiché (`Version 1.2.4` dans `src/App.tsx`) n'est donc plus celui de l'APK ; le guide PDF lit ce numéro dans `App.tsx` : ne pas le régénérer sans décider de la version à afficher. À aligner (versionName/versionCode 5) à la prochaine APK.
+- **Version** : 1.3 (versionCode 5, versionName "1.3"), construite le 2026-12-09, signature vérifiée (même SHA-256 que la 1.2). Aligne l'APK sur la PWA : fenêtre d'aide si caméra refusée, micro refusé toléré (vidéo sans son), taille d'image stable sur iPhone/iPad, mode diagnostic `#debug`, version affichée 1.3. Précédente : 1.2 (versionCode 4, 2026-12-09 : annotations visibles sur Android, chronomètre, menu de fin « Voir / Revoir », bouton « Terminer »). Les changements de la 1.3 côté iOS/web sont validés sur iPhone/iPad ; côté APK, **à installer et tester sur la tablette** (non fait au moment de l'écriture).
+- **Version web (PWA)** : alignée sur l'APK en **1.3** (cache `sw.js` v14). Les versions intermédiaires 1.2.1 à 1.2.4 (2026-12-09) étaient web seulement.
 - **Package Android** : `fr.eps.videoepsv2`
 - **Release GitHub** : [v1.2](https://github.com/msjeps/VIDEO_EPS/releases/tag/v1.2) - publiée le 2026-12-09 (APK `VideoEPS.apk` + guide `video-eps.pdf`). Précédentes : [v1.1](https://github.com/msjeps/VIDEO_EPS/releases/tag/v1.1) (2026-11-24, migration Tailwind v4 → v3), [v1.0](https://github.com/msjeps/VIDEO_EPS/releases/tag/v1.0) (2026-10-28)
 - **Lien de téléchargement permanent** : `https://github.com/msjeps/VIDEO_EPS/releases/latest/download/VideoEPS.apk`
@@ -196,7 +196,7 @@ npm run lint      # Vérification TypeScript
 - **Correctif 1** : `getCameraHelp()` dans `VideoPlayer.tsx` affiche une fenêtre adaptée à l'appareil et à l'erreur (`NotAllowedError`, `NotFoundError`, `NotReadableError`) : iPad/iPhone Safari (« aA » > Réglages du site web), iPad/iPhone Chrome ou Firefox (Réglages > Apps > navigateur > Caméra), Android navigateur (icône à gauche de l'adresse), APK, ordinateur, avec bouton « Réessayer ». **Une page web ne peut pas ouvrir les Réglages d'iOS ni d'Android** (`app-settings:` est ignoré) : on décrit le chemin, on ne fait pas de lien.
 - **Symptôme 2** : si le micro est refusé alors que la caméra est autorisée, `getUserMedia({video, audio})` échoue en entier (iOS) et l'utilisateur reste bloqué sur « autorisez la caméra ».
 - **Correctif 2** : `startCamera` retente en vidéo seule si l'appel avec audio échoue (`NotAllowedError`, `NotFoundError`, `NotReadableError`), affiche un bandeau orange « Micro non autorisé : la vidéo sera enregistrée sans son » (bouton OK) et ne redemande plus le micro à chaque enregistrement (`micRefusedRef`). Règle générale : **ne jamais lier le micro (facultatif) à la caméra (indispensable) dans un seul appel sans repli**.
-- **Aide et guide** : l'aide intégrée et le guide PDF (page 1) expliquent le chemin pour autoriser la caméra. Le guide n'a pas été régénéré pour 1.2.4 (voir « Version web » plus haut).
+- **Aide et guide** : l'aide intégrée et le guide PDF (page 1) expliquent le chemin pour autoriser la caméra. Guide régénéré en 1.3 (paragraphe micro refusé inclus).
 
 ## Déploiement
 1. `npm run build`
