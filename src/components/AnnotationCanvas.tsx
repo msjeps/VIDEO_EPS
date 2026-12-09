@@ -77,7 +77,8 @@ export const AnnotationCanvas: React.FC<AnnotationCanvasProps> = ({
   };
 
   return (
-    <div className="absolute inset-0 pointer-events-auto">
+    // zIndex 2 : le canvas de rendu vidéo Android (VideoPlayer) est à zIndex 1 et masquerait les annotations
+    <div className="absolute inset-0 pointer-events-auto" style={{ zIndex: 2, touchAction: 'none' }}>
       <Stage
         width={width}
         height={height}
