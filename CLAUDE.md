@@ -7,6 +7,7 @@ Permet de filmer les élèves, revoir leurs mouvements au ralenti, et annoter le
 ## Version et distribution
 
 - **Version** : 1.2 (versionCode 4, versionName "1.2"), publiée le 2026-12-09 : correctif annotations invisibles sur Android, chronomètre d'enregistrement, menu de fin « Voir / Revoir », bouton « Terminer ». Annotations testées sur une Lenovo TB-X606F ; chronomètre, menu et bouton « Terminer » testés dans le navigateur du Mac et installés sur la tablette.
+- **Version web (PWA) : 1.2.4**, publiée le 2026-12-09 (cache `sw.js` v13), **sans nouvelle APK** : l'APK reste en 1.2 (versionCode 4). Changements web depuis la 1.2 : fenêtre d'aide si caméra refusée, micro refusé toléré, taille d'image stable sur iOS (voir leçon ci-dessous). Le numéro affiché (`Version 1.2.4` dans `src/App.tsx`) n'est donc plus celui de l'APK ; le guide PDF lit ce numéro dans `App.tsx` : ne pas le régénérer sans décider de la version à afficher. À aligner (versionName/versionCode 5) à la prochaine APK.
 - **Package Android** : `fr.eps.videoepsv2`
 - **Release GitHub** : [v1.2](https://github.com/msjeps/VIDEO_EPS/releases/tag/v1.2) - publiée le 2026-12-09 (APK `VideoEPS.apk` + guide `video-eps.pdf`). Précédentes : [v1.1](https://github.com/msjeps/VIDEO_EPS/releases/tag/v1.1) (2026-11-24, migration Tailwind v4 → v3), [v1.0](https://github.com/msjeps/VIDEO_EPS/releases/tag/v1.0) (2026-10-28)
 - **Lien de téléchargement permanent** : `https://github.com/msjeps/VIDEO_EPS/releases/latest/download/VideoEPS.apk`
@@ -168,6 +169,8 @@ npm run lint      # Vérification TypeScript
 - ✅ Keystore protégé par `keystore.properties` (git-ignoré)
 - ✅ Pas de clé API, pas de police externe, pas de dépendance réseau
 - ✅ **Annotations visibles sur l'APK** (stylo, ligne, flèche, segment, cercle, rectangle) : à tester **sur la tablette**, pas seulement dans le navigateur du Mac
+- ✅ **Caméra refusée / micro refusé** (web) : fenêtre d'aide adaptée à l'appareil ; micro refusé = on filme sans son avec un bandeau, sans blocage
+- ✅ **iPhone/iPad** : taille de l'image identique avant, pendant l'enregistrement et au visionnage (à tester sur un vrai appareil, avec `#debug` si doute)
 
 ## Leçon : annotations invisibles sur Android (corrigée en 1.2, 2026-12-09)
 
@@ -176,6 +179,24 @@ npm run lint      # Vérification TypeScript
 - **Correctif** : `AnnotationCanvas.tsx`, conteneur en `zIndex: 2` (+ `touch-action: none`). Toute nouvelle couche au-dessus de la vidéo doit avoir un `zIndex` supérieur à 1.
 - **Piège de test** : ce canvas de rendu n'existe que si `isAndroid`. Le bug était **invisible dans le navigateur du Mac** (dev server) : seule la tablette le reproduit.
 - **Méthode de diagnostic** (réutilisable) : l'APK release n'envoie pas `console.log` vers `adb logcat`. Pour déboguer sur la tablette, afficher un petit journal à l'écran (div fixe en `z-index` élevé, `pointer-events: none`), reconstruire, `adb install -r`, puis `adb exec-out screencap -p`. Retirer le code de diagnostic ensuite. Une tablette gérée (profil professionnel) peut refuser `monkey` : lancer l'appli à la main.
+
+## Leçon : image de la caméra réduite pendant l'enregistrement sur iPhone/iPad (corrigée en 1.2.4, 2026-12-09)
+
+- **Symptôme** : sur iPhone et iPad (Safari **et** Chrome iOS, même moteur WebKit), l'image de la caméra change de taille entre l'aperçu, l'enregistrement et le visionnage : pendant l'enregistrement elle était dessinée à ~57 % de sa taille. Absent sur Mac et Android. Antérieur à la 1.2.
+- **Ce que ce n'était pas** : la mise en page. L'élément `<video>` (392x543), son conteneur, le flux (`getSettings()` 720x1280) et `videoWidth/Height` étaient **identiques** dans les trois états, alors que le rendu différait. Passer la vidéo en `absolute inset-0` (1.2.1), retirer `transform: translateZ(0)` (variante `nz`) ou imposer une taille en pixels (variante `px`, l'image était alors écrasée) n'ont rien réglé.
+- **Correctif** : dans `VideoPlayer.tsx`, sur appareil Apple uniquement (`isApple`), le flux est **réattaché** à la vidéo (`srcObject = null` puis `srcObject = s`, puis `play()`) à chaque passage en `idle` ou `recording`. WebKit redessine alors à la bonne taille. Les Mac/Android ne sont pas concernés. Validé sur iPhone/iPad par Nathalie.
+- **Méthode réutilisable** : (1) mode diagnostic `#debug` (voir ci-dessous) pour **mesurer** au lieu de deviner ; (2) variantes de test sélectionnables par l'adresse (`#debug,nz`, `#debug,px`, `#debug,re`), pour comparer plusieurs correctifs avec une seule publication ; (3) si les mesures sont identiques mais le rendu différent, le bug est dans le moteur de rendu, pas dans le CSS.
+- **Mode diagnostic** : ajouter `#debug` à l'adresse affiche en haut à gauche de la zone vidéo, en vert, le mode, la taille du flux, `videoWidth/Height`, la taille de l'élément et du conteneur, la fenêtre et l'orientation. Invisible sans `#debug`. Ne pas le retirer, il a servi à trouver ce bug.
+- **Observer l'iPad/iPhone depuis le Mac** : la recopie d'écran (iPad) ou l'app « Recopie de l'iPhone » donne les captures ; Safari Web Inspector n'est pas pilotable depuis Claude. Le simulateur Xcode (iPad mini) charge la vraie PWA mais **n'a pas de caméra** : il ne reproduit pas ce bug.
+- **Piège de test** : après une publication, ouvrir/fermer l'app **deux fois** (service worker), et vérifier le numéro affiché avant de conclure que « rien n'a changé ». Un `CACHE_NAME` incrémenté sans changer le numéro de version rend cette vérification impossible : toujours incrémenter les deux.
+
+## Leçon : caméra refusée ou micro refusé sur le web (corrigée en 1.2.2, 2026-12-09)
+
+- **Symptôme 1** : message `alert("Impossible d'accéder à la caméra...")` sans aide ; sur iPad, l'utilisateur ne savait pas où autoriser la caméra.
+- **Correctif 1** : `getCameraHelp()` dans `VideoPlayer.tsx` affiche une fenêtre adaptée à l'appareil et à l'erreur (`NotAllowedError`, `NotFoundError`, `NotReadableError`) : iPad/iPhone Safari (« aA » > Réglages du site web), iPad/iPhone Chrome ou Firefox (Réglages > Apps > navigateur > Caméra), Android navigateur (icône à gauche de l'adresse), APK, ordinateur, avec bouton « Réessayer ». **Une page web ne peut pas ouvrir les Réglages d'iOS ni d'Android** (`app-settings:` est ignoré) : on décrit le chemin, on ne fait pas de lien.
+- **Symptôme 2** : si le micro est refusé alors que la caméra est autorisée, `getUserMedia({video, audio})` échoue en entier (iOS) et l'utilisateur reste bloqué sur « autorisez la caméra ».
+- **Correctif 2** : `startCamera` retente en vidéo seule si l'appel avec audio échoue (`NotAllowedError`, `NotFoundError`, `NotReadableError`), affiche un bandeau orange « Micro non autorisé : la vidéo sera enregistrée sans son » (bouton OK) et ne redemande plus le micro à chaque enregistrement (`micRefusedRef`). Règle générale : **ne jamais lier le micro (facultatif) à la caméra (indispensable) dans un seul appel sans repli**.
+- **Aide et guide** : l'aide intégrée et le guide PDF (page 1) expliquent le chemin pour autoriser la caméra. Le guide n'a pas été régénéré pour 1.2.4 (voir « Version web » plus haut).
 
 ## Déploiement
 1. `npm run build`
