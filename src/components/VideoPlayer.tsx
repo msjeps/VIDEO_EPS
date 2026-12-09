@@ -129,6 +129,35 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id, title, settings, o
   const chunksRef = useRef<Blob[]>([]);
   const containerRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef<HTMLDivElement>(null);
+  const areaRef = useRef<HTMLDivElement>(null);
+
+  // TEST iOS (taille d'image instable pendant l'enregistrement) : variantes activées par l'adresse,
+  // ex. #debug,px  — nz : sans translateZ ; px : taille calculée en pixels ; re : réattache le flux
+  const hashFlags = window.location.hash;
+  const vNz = /nz/.test(hashFlags);
+  const vPx = /px/.test(hashFlags);
+  const vRe = /re/.test(hashFlags);
+  const [pxBox, setPxBox] = useState<{ w: number; h: number; l: number; t: number } | null>(null);
+  useEffect(() => {
+    if (!vPx) return;
+    const t = setInterval(() => {
+      const v = videoRef.current; const a = areaRef.current;
+      if (!v || !a || !v.videoWidth || !v.videoHeight) return;
+      const aw = a.clientWidth, ah = a.clientHeight;
+      const k = Math.min(aw / v.videoWidth, ah / v.videoHeight);
+      const w = Math.round(v.videoWidth * k), h = Math.round(v.videoHeight * k);
+      setPxBox(prev => (prev && prev.w === w && prev.h === h && prev.l === Math.round((aw - w) / 2) && prev.t === Math.round((ah - h) / 2))
+        ? prev : { w, h, l: Math.round((aw - w) / 2), t: Math.round((ah - h) / 2) });
+    }, 250);
+    return () => clearInterval(t);
+  }, [vPx]);
+  useEffect(() => {
+    if (!vRe) return;
+    const v = videoRef.current;
+    if (v && v.srcObject && (mode === 'recording' || mode === 'idle')) {
+      const s = v.srcObject; v.srcObject = null; v.srcObject = s; v.play().catch(() => {});
+    }
+  }, [mode, vRe]);
 
   // Sur Android (PowerVR GE8320), on contourne le bug GPU via canvas
   const isAndroid = /android/i.test(navigator.userAgent);
@@ -172,7 +201,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id, title, settings, o
       const s = streamRef.current?.getVideoTracks()[0]?.getSettings();
       const vr = v?.getBoundingClientRect();
       setDebugText([
-        `mode=${mode} ${id}`,
+        `mode=${mode} ${id} var=${window.location.hash}`,
         `flux=${s?.width}x${s?.height} fps=${Math.round(s?.frameRate || 0)}`,
         `video.videoWidth/Height=${v?.videoWidth}x${v?.videoHeight}`,
         `element=${Math.round(vr?.width || 0)}x${Math.round(vr?.height || 0)}`,
@@ -628,16 +657,19 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id, title, settings, o
       </AnimatePresence>
 
       {/* Video Area */}
-      <div className="relative flex-1 overflow-hidden min-h-0">
+      <div ref={areaRef} className="relative flex-1 overflow-hidden min-h-0">
         <video
           ref={videoRef}
-          className="absolute inset-0 w-full h-full object-contain"
+          className={vPx && pxBox ? 'absolute' : 'absolute inset-0 w-full h-full object-contain'}
           playsInline
           preload="auto"
           style={isAndroid && mode === 'review'
             // Caché derrière le canvas (toujours actif pour l'audio et les contrôles)
             ? { position: 'absolute', opacity: 0, width: '100%', height: '100%' }
-            : { transform: 'translateZ(0)' }
+            : {
+                ...(vNz ? {} : { transform: 'translateZ(0)' }),
+                ...(vPx && pxBox ? { width: pxBox.w, height: pxBox.h, left: pxBox.l, top: pxBox.t, objectFit: 'fill' as const } : {}),
+              }
           }
           muted={mode === 'idle' || mode === 'recording'}
           onEnded={() => {
