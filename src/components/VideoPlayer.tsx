@@ -512,9 +512,13 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id, title, settings, o
         <div className="absolute inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
           <div className="bg-zinc-900 rounded-2xl p-5 sm:p-6 max-w-md w-full space-y-4 border border-zinc-700">
             <p className="text-base sm:text-lg font-bold text-white text-center">{cameraHelp.title}</p>
-            <ol className="list-decimal pl-5 space-y-2 text-sm sm:text-base text-zinc-200">
-              {cameraHelp.steps.map((s, i) => <li key={i}>{s}</li>)}
-            </ol>
+            {cameraHelp.steps.length === 1 ? (
+              <p className="text-sm sm:text-base text-zinc-200 text-center">{cameraHelp.steps[0]}</p>
+            ) : (
+              <ol className="list-decimal pl-5 space-y-2 text-sm sm:text-base text-zinc-200">
+                {cameraHelp.steps.map((s, i) => <li key={i}>{s}</li>)}
+              </ol>
+            )}
             <div className="flex flex-col gap-2.5">
               <button onClick={() => { setCameraHelp(null); startCamera(); }} className={`${modalBtn} bg-indigo-600 active:bg-indigo-700 text-white`}>
                 Réessayer
