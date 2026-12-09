@@ -591,7 +591,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id, title, settings, o
       <div className="relative flex-1 overflow-hidden min-h-0">
         <video
           ref={videoRef}
-          className="w-full h-full object-contain"
+          className="absolute inset-0 w-full h-full object-contain"
           playsInline
           preload="auto"
           style={isAndroid && mode === 'review'

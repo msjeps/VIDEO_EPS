@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'video-eps-';
-const CACHE_NAME = CACHE_PREFIX + 'v8';
+const CACHE_NAME = CACHE_PREFIX + 'v9';
 
 // Install: activate immediately
 self.addEventListener('install', (event) => {
