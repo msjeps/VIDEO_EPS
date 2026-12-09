@@ -159,6 +159,29 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id, title, settings, o
 
   // Permissions déjà accordées ? Évite de re-demander sur Android WebView
   const permissionGrantedRef = useRef(false);
+  // Micro refusé : on ne le redemande pas à chaque enregistrement
+  const micRefusedRef = useRef(false);
+  const [micNotice, setMicNotice] = useState(false);
+  // Mode diagnostic : ajouter #debug à l'adresse pour afficher les tailles de la vidéo à l'écran
+  const [debugText, setDebugText] = useState('');
+  useEffect(() => {
+    if (!window.location.hash.includes('debug')) return;
+    const t = setInterval(() => {
+      const v = videoRef.current;
+      const c = containerRef.current;
+      const s = streamRef.current?.getVideoTracks()[0]?.getSettings();
+      const vr = v?.getBoundingClientRect();
+      setDebugText([
+        `mode=${mode} ${id}`,
+        `flux=${s?.width}x${s?.height} fps=${Math.round(s?.frameRate || 0)}`,
+        `video.videoWidth/Height=${v?.videoWidth}x${v?.videoHeight}`,
+        `element=${Math.round(vr?.width || 0)}x${Math.round(vr?.height || 0)}`,
+        `conteneur=${c?.clientWidth}x${c?.clientHeight}`,
+        `fenetre=${window.innerWidth}x${window.innerHeight} orient=${(screen.orientation && screen.orientation.type) || window.orientation}`,
+      ].join('\n'));
+    }, 500);
+    return () => clearInterval(t);
+  }, [mode, id]);
 
   const startCamera = async () => {
     try {
@@ -169,11 +192,24 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id, title, settings, o
 
       // Premier appel : demander vidéo + audio ensemble (une seule popup de permission)
       // Appels suivants : demander seulement la vidéo (permission déjà accordée)
-      const needAudio = settings.enableAudio && !permissionGrantedRef.current;
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: videoConstraints,
-        audio: needAudio
-      });
+      const needAudio = settings.enableAudio && !permissionGrantedRef.current && !micRefusedRef.current;
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: videoConstraints,
+          audio: needAudio
+        });
+      } catch (e) {
+        // Micro refusé ou absent alors que la caméra est autorisée : on filme quand même, sans son.
+        const n = (e as any)?.name;
+        if (needAudio && (n === 'NotAllowedError' || n === 'NotFoundError' || n === 'NotReadableError')) {
+          stream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints, audio: false });
+          micRefusedRef.current = true;
+          setMicNotice(true);
+        } else {
+          throw e;
+        }
+      }
       permissionGrantedRef.current = true;
 
       if (needAudio) {
@@ -219,7 +255,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id, title, settings, o
     if (!streamRef.current) return;
     const combinedStream = new MediaStream();
     streamRef.current.getVideoTracks().forEach(t => combinedStream.addTrack(t));
-    if (settings.enableAudio) {
+    if (settings.enableAudio && !micRefusedRef.current) {
       if (audioStreamRef.current && audioStreamRef.current.getAudioTracks().some(t => t.readyState === 'live')) {
         audioStreamRef.current.getAudioTracks().forEach(t => combinedStream.addTrack(t));
       } else {
@@ -656,6 +692,15 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id, title, settings, o
         )}
         {mode === 'review' && !activeTool && annotations.length > 0 && (
           <AnnotationCanvas width={dimensions.width} height={dimensions.height} tool={null} color={activeColor} annotations={annotations} onAnnotationsChange={setAnnotations} disabled />
+        )}
+        {micNotice && (
+          <div className="absolute bottom-2 left-2 right-2 z-30 flex items-start gap-2 rounded-xl bg-amber-900/90 px-3 py-2 text-xs sm:text-sm text-amber-100">
+            <span className="flex-1">Micro non autorisé : la vidéo sera enregistrée sans son. Pour l'activer, autorisez aussi « Micro » dans les mêmes réglages que la caméra, puis rouvrez l'application.</span>
+            <button onClick={() => setMicNotice(false)} className="shrink-0 rounded-lg bg-amber-700 px-3 py-1 font-bold touch-manipulation min-h-[32px]">OK</button>
+          </div>
+        )}
+        {debugText && (
+          <pre className="absolute top-12 left-1 z-40 pointer-events-none whitespace-pre rounded bg-black/80 p-1 text-[10px] leading-tight text-lime-300">{debugText}</pre>
         )}
         {/* Chronomètre pendant l'enregistrement */}
         {mode === 'recording' && (
