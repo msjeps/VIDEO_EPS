@@ -292,6 +292,7 @@ export default function App() {
                                   <div>
                                     <p className="font-bold text-white">Enregistrement</p>
                                     <p className="text-zinc-400">Filmez vos élèves avec la caméra arrière. Utilisez le retardateur pour vous laisser le temps de poser la tablette ou de vous éloigner.</p>
+                                    <p className="text-zinc-400 mt-1">Si un message « caméra inaccessible » apparaît, autorisez la caméra pour votre navigateur : sur iPad/iPhone, Réglages &gt; Apps &gt; Safari (ou Chrome) &gt; Caméra ; sur Android, icône à gauche de l'adresse &gt; Autorisations &gt; Caméra. Puis touchez « Réessayer ».</p>
                                   </div>
                                 </div>
 

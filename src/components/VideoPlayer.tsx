@@ -32,6 +32,57 @@ import { Tool, Annotation, AppSettings } from '../types';
 import { COLORS, PLAYBACK_SPEEDS } from '../constants';
 import { saveVideo, deleteVideo, VideoRecord } from '../db';
 
+// Message d'aide selon l'erreur et l'appareil. Une page web ne peut PAS ouvrir les Réglages
+// d'iOS/Android : on indique donc le chemin exact à suivre.
+function getCameraHelp(err: unknown): { title: string; steps: string[] } {
+  const name = (err as any)?.name || '';
+  const ua = navigator.userAgent;
+  const isApple = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const isAndroid = /android/i.test(ua);
+  const isApp = !!(window as any).Capacitor?.isNativePlatform?.();
+
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+    return { title: 'Aucune caméra trouvée', steps: ["Cet appareil ne semble pas avoir de caméra disponible."] };
+  }
+  if (name === 'NotReadableError' || name === 'AbortError') {
+    return {
+      title: 'Caméra occupée',
+      steps: ["La caméra est déjà utilisée par une autre application ou un autre onglet.", "Fermez-les, puis appuyez sur « Réessayer »."],
+    };
+  }
+  if (isApp) {
+    return {
+      title: 'Autorisez la caméra',
+      steps: ["Ouvrez les Réglages de la tablette, puis « Applications » > « Video EPS » > « Autorisations ».", "Activez « Caméra » (et « Micro » si besoin).", "Revenez dans l'application et appuyez sur « Réessayer »."],
+    };
+  }
+  if (isApple) {
+    const isChrome = /CriOS/.test(ua);
+    const isFirefox = /FxiOS/.test(ua);
+    if (isChrome || isFirefox) {
+      const nav = isChrome ? 'Chrome' : 'Firefox';
+      return {
+        title: `Autorisez la caméra pour ${nav}`,
+        steps: [`Ouvrez l'app « Réglages » de l'appareil, puis « Apps » > « ${nav} » (ou « ${nav} » plus bas dans la liste).`, "Activez « Caméra » (et « Micro » si besoin).", "Revenez ici et appuyez sur « Réessayer »."],
+      };
+    }
+    return {
+      title: 'Autorisez la caméra pour Safari',
+      steps: ["Dans la barre d'adresse, touchez « aA » puis « Réglages du site web ».", "À côté de « Caméra », choisissez « Autoriser ».", "Si rien n'apparaît : app « Réglages » > « Apps » > « Safari » > « Caméra », puis « Autoriser ».", "Revenez ici et appuyez sur « Réessayer »."],
+    };
+  }
+  if (isAndroid) {
+    return {
+      title: 'Autorisez la caméra pour ce site',
+      steps: ["Touchez l'icône à gauche de l'adresse (cadenas ou réglages) en haut du navigateur.", "Touchez « Autorisations » puis « Caméra », et choisissez « Autoriser ».", "Appuyez ensuite sur « Réessayer » (ou rechargez la page)."],
+    };
+  }
+  return {
+    title: 'Autorisez la caméra dans le navigateur',
+    steps: ["Cliquez sur l'icône à gauche de l'adresse (cadenas ou caméra barrée).", "Autorisez la caméra pour ce site.", "Appuyez ensuite sur « Réessayer »."],
+  };
+}
+
 interface VideoPlayerProps {
   id: string;
   title: string;
@@ -66,6 +117,8 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id, title, settings, o
   // Vrai seulement quand une lecture a été lancée par l'utilisateur (« Voir », « Revoir », bouton lecture).
   // Évite qu'un événement « ended » parasite (recherche de la durée des WebM) ouvre le menu de fin.
   const watchStartedRef = useRef(false);
+  // Aide affichée quand la caméra est inaccessible (message adapté à l'appareil)
+  const [cameraHelp, setCameraHelp] = useState<{ title: string; steps: string[] } | null>(null);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -138,7 +191,7 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id, title, settings, o
       setMode('idle');
     } catch (err) {
       console.error("Error accessing camera:", err);
-      alert("Impossible d'accéder à la caméra. Vérifiez les permissions.");
+      setCameraHelp(getCameraHelp(err));
     }
   };
 
@@ -453,6 +506,26 @@ export const VideoPlayer: React.FC<VideoPlayerProps> = ({ id, title, settings, o
           )}
         </div>
       </div>
+
+      {/* Aide : caméra inaccessible */}
+      {cameraHelp && (
+        <div className="absolute inset-0 z-50 bg-black/85 flex items-center justify-center p-4">
+          <div className="bg-zinc-900 rounded-2xl p-5 sm:p-6 max-w-md w-full space-y-4 border border-zinc-700">
+            <p className="text-base sm:text-lg font-bold text-white text-center">{cameraHelp.title}</p>
+            <ol className="list-decimal pl-5 space-y-2 text-sm sm:text-base text-zinc-200">
+              {cameraHelp.steps.map((s, i) => <li key={i}>{s}</li>)}
+            </ol>
+            <div className="flex flex-col gap-2.5">
+              <button onClick={() => { setCameraHelp(null); startCamera(); }} className={`${modalBtn} bg-indigo-600 active:bg-indigo-700 text-white`}>
+                Réessayer
+              </button>
+              <button onClick={() => setCameraHelp(null)} className={`${modalBtn} bg-zinc-800 active:bg-zinc-600 text-zinc-400`}>
+                Fermer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Delete Confirmation */}
       <AnimatePresence>
