@@ -117,22 +117,22 @@ def contenu():
                   "lancement)."))
     s.append(N(2, "Réglez si besoin un retardateur (0 à 15 secondes) pour avoir le temps de poser la tablette ou "
                   "de vous éloigner."))
-    s.append(N(3, "Filmez la prestation avec la caméra arrière."))
-    s.append(N(4, "La lecture peut démarrer automatiquement après l'enregistrement (délai réglable de 0 à 30s), "
-                  "pratique pour projeter juste après le passage de l'élève."))
+    s.append(N(3, "Filmez la prestation avec la caméra arrière : un chronomètre affiche la durée de la vidéo."))
+    s.append(N(4, "Appuyez sur Arrêter : un menu propose « Voir ». Laissez l'élève venir devant l'écran, puis "
+                  "lancez la lecture. Le bouton « Terminer » (en haut) permet de quitter la vidéo à tout moment."))
     s.append(N(5, "Revoyez au ralenti et annotez le mouvement directement sur la vidéo."))
     s.append(N(6, "Partagez ou exportez la vidéo, puis supprimez-la pour respecter le RGPD."))
     s.append(P("L'écran reste allumé pendant l'enregistrement et la lecture (Wake Lock)."))
 
     s.append(P('Fonctionnalités détaillées', h2))
-    s.append(B("<b>Enregistrement</b> : caméra arrière, retardateur configurable (0 à 15s), format vidéo WebM."))
+    s.append(B("<b>Enregistrement</b> : caméra arrière, retardateur configurable (0 à 15s), chronomètre de durée, format vidéo WebM."))
     s.append(B("<b>Ralenti et vitesse</b> : lecture à ×0,25, ×0,5, ×0,75, ×1, ×1,5 ou ×2 pour analyser chaque "
                "phase du mouvement. Avance et retour par pas de 5 secondes, barre de progression interactive."))
     s.append(B("<b>Annotations</b> : trait à main levée, ligne droite, flèche (impulsions/poussées), segment "
                "d'alignement avec guides (posture), cercle et rectangle. 6 couleurs disponibles, gomme pour tout "
                "effacer."))
-    s.append(B("<b>Lecture automatique</b> : la vidéo peut se lancer seule après l'enregistrement (délai réglable "
-               "de 0 à 30s), idéal pour un retour immédiat sur vidéoprojecteur."))
+    s.append(B("<b>Menu de fin</b> : à l'arrêt de l'enregistrement, « Voir », « Supprimer », « Enregistrer et "
+               "fermer », « Exporter / Partager ». Après une lecture, « Revoir » prend la place de « Voir »."))
     s.append(B("<b>Commentaire audio</b> : le micro peut être activé pour enregistrer un commentaire pendant la "
                "captation ; l'audio est inclus dans la vidéo."))
     s.append(B("<b>Export et partage</b> : AirDrop, Google Drive, e-mail ou enregistrement dans le dossier de "

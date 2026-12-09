@@ -5,7 +5,6 @@ import {
   Settings,
   ChevronLeft,
   Clock,
-  PlayCircle,
   Mic,
   Info,
   X,
@@ -225,40 +224,6 @@ export default function App() {
                   </div>
 
                   <div className="space-y-6 sm:space-y-8">
-                    {/* Auto Playback */}
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-                          <PlayCircle className="text-zinc-400 shrink-0" size={20} />
-                          <div className="min-w-0">
-                            <p className="font-bold text-sm sm:text-base">Lecture Automatique</p>
-                            <p className="text-xs sm:text-sm text-zinc-500 truncate">Après l'enregistrement</p>
-                          </div>
-                        </div>
-                        <button
-                          onClick={() => setSettings(s => ({ ...s, autoPlayback: !s.autoPlayback }))}
-                          className={`w-14 h-8 shrink-0 rounded-full p-1 transition-colors touch-manipulation ${settings.autoPlayback ? 'bg-indigo-600' : 'bg-zinc-700'}`}
-                        >
-                          <div className={`w-6 h-6 rounded-full bg-white transition-transform ${settings.autoPlayback ? 'translate-x-6' : 'translate-x-0'}`} />
-                        </button>
-                      </div>
-
-                      {settings.autoPlayback && (
-                        <div className="pl-7 sm:pl-9 space-y-2">
-                          <div className="flex justify-between text-xs sm:text-sm font-bold text-zinc-400">
-                            <span>Délai avant lecture</span>
-                            <span className="text-indigo-400">{settings.playbackDelay}s</span>
-                          </div>
-                          <input
-                            type="range" min="0" max="30" step="1"
-                            value={settings.playbackDelay}
-                            onChange={(e) => setSettings(s => ({ ...s, playbackDelay: parseInt(e.target.value) }))}
-                            className="w-full touch-manipulation"
-                          />
-                        </div>
-                      )}
-                    </div>
-
                     {/* Audio Recording */}
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -349,8 +314,8 @@ export default function App() {
                                 <div className="flex gap-3 items-start">
                                   <Timer className="text-emerald-400 shrink-0 mt-0.5" size={18} />
                                   <div>
-                                    <p className="font-bold text-white">Lecture automatique</p>
-                                    <p className="text-zinc-400">La vidéo peut se lancer automatiquement après l'enregistrement (délai réglable de 0 à 30s). Idéal pour projeter sur vidéoprojecteur juste après le passage de l'élève.</p>
+                                    <p className="font-bold text-white">Fin d'enregistrement</p>
+                                    <p className="text-zinc-400">Un chronomètre s'affiche pendant le tournage. À l'arrêt, un menu propose « Voir », « Supprimer », « Enregistrer et fermer » ou « Exporter / Partager ». Pendant la lecture, le bouton « Terminer » met la vidéo en pause et rouvre ce menu : inutile d'aller jusqu'au bout.</p>
                                   </div>
                                 </div>
 
